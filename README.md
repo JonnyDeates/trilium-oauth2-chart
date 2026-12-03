@@ -13,7 +13,7 @@ A comprehensive Helm chart that deploys **Trilium Notes** protected by **OAuth2-
 
 * Kubernetes 1.19+
 * Helm 3.2.0+
-* [Cert-Manager](https://cert-manager.io/docs/) installed in the cluster (Optional if you have the issuer enabled).
+* [Cert-Manager](https://cert-manager.io/docs/) installed in the cluster, with a `ClusterIssuer` named `letsencrypt-prod` (see the `cluster-issuers` chart), or enable the legacy per-namespace issuer (`ingress.issuer.enabled`).
 * [Ingress-Nginx Controller](https://kubernetes.github.io/ingress-nginx/).
 * A remote server accessible via SSH for storing backups. (Optional if you have backups enabled)
 
@@ -63,11 +63,11 @@ The following table lists the configurable parameters of the chart and their def
 | `ingress.host`             | Domain name for the application                                   | `notes.example.com`     |
 | `ingress.secretName`       | Ingress secretName for the Issuer                                 | `notes.example.com`     |
 | `ingress.className`        | Ingress class name                                                | `nginx`                 |
-| `ingress.cloudflareToken`  | Token for Cloudflare DNS challenges (if empty, then ignored)      | `CHANGE_ME...`          |
-| `ingress.issuer.enabled`   | Ingress Issuer for the given namespace                            | `true`                  |
-| `ingress.issuer.isStaging` | Wheather or not to use staging environment of lets encrypt        | `true`                  |
 | `ingress.tls.enabled`      | Dictates if TlS should be enabled                                 | `true`                  |
-| `ingress.annotations.*`    | Shared annotations between the public ingress and the private one | `{cert-manager.io/issuer: letsencrypt}`                    |
+| `ingress.annotations.*`    | Shared annotations between the public ingress and the private one | `{cert-manager.io/cluster-issuer: letsencrypt-prod}`       |
+| `ingress.issuer.enabled`   | Legacy: create a per-namespace Issuer instead of using a ClusterIssuer (switch the annotations to `cert-manager.io/issuer`) | `false` |
+| `ingress.issuer.isStaging` | Legacy Issuer uses the Let's Encrypt staging environment          | `true`                  |
+| `ingress.cloudflareToken`  | Legacy Issuer: Cloudflare token for DNS-01 (chart creates the Secret) | `""`                |
 
 ### Trilium (App)
 | Parameter                                    | Description                                                          | Default               |
@@ -103,7 +103,7 @@ The following table lists the configurable parameters of the chart and their def
 | `oauth2-proxy.image.repository`                    | The repository of the oauth2 image                           | `oauth2-proxy/oauth2-proxy`                                                     |
 | `oauth2-proxy.image.tag`                           | The repository tag of the oauth2 image                       | ``                                                     |
 | `oauth2-proxy.ingress.enabled`                     | Enable Ingress for the auth callback path                    | `true`                                                     |
-| `oauth2-proxy.ingress.annotations`                 | The annotations for the auth ingress                         | `{cert-manager.io/issuer: letsencrypt}`                    |
+| `oauth2-proxy.ingress.annotations`                 | The annotations for the auth ingress                         | `{cert-manager.io/cluster-issuer: letsencrypt-prod}`       |
 | `oauth2-proxy.ingress.ingressClassName`            | The classname of the ingress                                 | `nginx`                                                    |
 | `oauth2-proxy.ingress.path`                        | The path of the ingress                                      | `/oauth2`                                                  |
 | `oauth2-proxy.ingress.pathType`                    | The pathType of the ingress                                  | `Prefix`                                                   |

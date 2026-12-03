@@ -11,14 +11,14 @@ metadata:
     {{- include "trilium-oauth2-chart.labels" . | nindent 4 }}
 spec:
   acme:
-    {{if .Values.ingress.isStaging}}
+    {{if .Values.ingress.issuer.isStaging}}
     server:  https://acme-staging-v02.api.letsencrypt.org/directory
     {{else}}
     server: https://acme-v02.api.letsencrypt.org/directory
     {{end}}
     email: {{ .Values.email }}
     privateKeySecretRef:
-      {{if .Values.ingress.isStaging}}
+      {{if .Values.ingress.issuer.isStaging}}
       name: letsencrypt-staging
       {{else}}
       name: letsencrypt-prod

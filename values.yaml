@@ -51,7 +51,7 @@ oauth2-proxy:
   ingress:
     enabled: true
     annotations:
-      cert-manager.io/issuer: letsencrypt
+      cert-manager.io/cluster-issuer: letsencrypt-prod # From the cluster-issuers chart
     ingressClassName: nginx
     path: /oauth2
     pathType: Prefix
@@ -63,17 +63,20 @@ oauth2-proxy:
 
 ingress:
   enabled: true
-  cloudflareToken: "CHANGE_ME_CLOUD_FLARE_TOKEN"
   className: nginx
   host: notes.example.com
   secretName: letsencrypt
-  issuer:
-    enabled: true
-    isStaging: true
   tls:
     enabled: true
+  # Certificates come from a cluster-wide ClusterIssuer (cluster-issuers chart).
   annotations: # Shared between the share point ingress and the oauth2 secured trilium ingress
-    cert-manager.io/issuer: letsencrypt
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+  # Legacy: per-namespace Issuer + Cloudflare token Secret created by this chart. Only needed
+  # without a ClusterIssuer; if enabled, switch the annotations above to cert-manager.io/issuer.
+  issuer:
+    enabled: false
+    isStaging: true
+  cloudflareToken: "" # Legacy Issuer only
 
 backup:
   enabled: true
