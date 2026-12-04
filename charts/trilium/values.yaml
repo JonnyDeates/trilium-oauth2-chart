@@ -54,3 +54,5 @@ probes:
     periodSeconds: 10
     timeoutSeconds: 10
     failureThreshold: 3
+# Memory/CPU for the Trilium container
+resources: {}

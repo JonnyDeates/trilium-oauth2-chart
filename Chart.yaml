@@ -2,11 +2,11 @@ apiVersion: v2
 name: secure-trilium-stack
 description: A wrapper chart deploying TriliumNext protected by OAuth2-Proxy
 type: application
-version: 0.3.3
+version: 0.3.4
 appVersion: "1.0.0"
 dependencies:
   - name: trilium
-    version: "1.3.0" # Check https://github.com/TriliumNext/helm-charts for the latest
+    version: "1.3.1" # Check https://github.com/TriliumNext/helm-charts for the latest
     repository: "file://./charts/trilium"
   - name: oauth2-proxy
     version: "9.0.0" # Check https://github.com/oauth2-proxy/manifests for the latest

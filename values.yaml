@@ -15,6 +15,10 @@ trilium:
     network:
       trustedReverseProxy: "10.42.0.0/16" # pod network (ingress-nginx); not `true`
 
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 1Gi}
+
   persistence:
     existingClaim: "" # Use this to override the creation of one
     size: 5Gi
@@ -29,6 +33,9 @@ trilium:
 # 2. OAUTH2-PROXY CONFIGURATION (Sub-chart)
 # --------------------------------------------
 oauth2-proxy:
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {memory: 128Mi}
   config:
     clientID: "CHANGE_ME_GOOGLE_CLIENT_ID"
     clientSecret: "CHANGE_ME_GOOGLE_CLIENT_SECRET"
