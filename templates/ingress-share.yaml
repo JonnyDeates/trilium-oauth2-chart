@@ -6,7 +6,9 @@ metadata:
   labels:
     {{- include "trilium-oauth2-chart.labels" . | nindent 4 }}
   annotations:
-    {{ tpl ( toYaml .Values.ingress.annotations ) $ | indent 4 }}
+    {{- with .Values.ingress.annotations }}
+    {{- tpl (toYaml .) $ | nindent 4 }}
+    {{- end }}
 spec:
   {{- with .Values.ingress.className }}
   ingressClassName: {{ .  }}
