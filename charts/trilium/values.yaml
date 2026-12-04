@@ -27,10 +27,15 @@ config:
     https: false
     certPath: ""
     keyPath: ""
-    trustedReverseProxy: true
+    # Trust only the ingress hop: the pod network (ingress-nginx pods). `true` trusts any proxy and
+    # makes Trilium's rate limiter warn (ERR_ERL_PERMISSIVE_TRUST_PROXY).
+    trustedReverseProxy: "10.42.0.0/16"
 
 
 probes:
+  # Health endpoint for all probes. Not rate-limited (unlike /login, which returned HTTP 429 under
+  # probe load and caused constant restarts).
+  path: /api/health-check
   startup:
     enabled: true
     initialDelaySeconds: 45

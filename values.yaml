@@ -13,7 +13,7 @@ trilium:
       noAuthentication: true
       noBackup: false
     network:
-      trustedReverseProxy: true
+      trustedReverseProxy: "10.42.0.0/16" # pod network (ingress-nginx); not `true`
 
   persistence:
     existingClaim: "" # Use this to override the creation of one

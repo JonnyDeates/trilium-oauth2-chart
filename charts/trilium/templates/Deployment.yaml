@@ -44,7 +44,7 @@ spec:
           {{- if .Values.probes.startup.enabled }}
           startupProbe:
             httpGet:
-              path: /login
+              path: {{ .Values.probes.path | default "/api/health-check" }}
               port: http
             initialDelaySeconds: {{ .Values.probes.startup.initialDelaySeconds }}
             periodSeconds: {{ .Values.probes.startup.periodSeconds }}
@@ -55,7 +55,7 @@ spec:
           {{- if .Values.probes.readiness.enabled }}
           readinessProbe:
             httpGet:
-              path: /login
+              path: {{ .Values.probes.path | default "/api/health-check" }}
               port: http
             initialDelaySeconds: {{ .Values.probes.readiness.initialDelaySeconds }}
             periodSeconds: {{ .Values.probes.readiness.periodSeconds }}
@@ -66,7 +66,7 @@ spec:
           {{- if .Values.probes.liveness.enabled }}
           livenessProbe:
             httpGet:
-              path: /login
+              path: {{ .Values.probes.path | default "/api/health-check" }}
               port: http
             # Liveness usually has same timing as readiness in your config
             initialDelaySeconds: {{ .Values.probes.liveness.initialDelaySeconds }}
