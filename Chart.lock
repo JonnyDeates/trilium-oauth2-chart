@@ -1,9 +1,9 @@
 dependencies:
 - name: trilium
   repository: file://./charts/trilium
-  version: 1.0.0
+  version: 1.2.0
 - name: oauth2-proxy
   repository: https://oauth2-proxy.github.io/manifests
   version: 9.0.0
-digest: sha256:e4cda2cd2441260a22beebab1f23db1ff46f9c08dde5d759f1943a13ac526e82
-generated: "2025-12-05T13:21:23.00367131-06:00"
+digest: sha256:d8558290f96c1e6feee9bc79254f860be407a3c602d1eaeb565d6b371ce9ddc5
+generated: "2026-12-03T18:59:36.985269727-06:00"
