@@ -122,3 +122,12 @@ backup:
 #    repository: alpine
 #    tag: latest
 #    pullPolicy: IfNotPresent
+# NetworkPolicy (templates/networkpolicy.yaml): only the ingress controller and pods in this
+# namespace may connect. Egress is not restricted.
+networkPolicy:
+  enabled: true
+  ingressController:
+    namespace: kube-system
+    podLabels:
+      app.kubernetes.io/name: rke2-ingress-nginx
+  extraIngress: []   # extra NetworkPolicyIngressRule entries

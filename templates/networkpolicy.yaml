@@ -1,0 +1,32 @@
+{{- /*
+Ingress NetworkPolicy for the whole release namespace: only the ingress controller and pods in
+this namespace may connect (blocks other namespaces from reaching the app directly, bypassing
+oauth2-proxy). Node-local traffic (kubelet probes) is always allowed. Egress is not restricted
+(oauth2-proxy must reach the OIDC provider).
+*/}}
+{{- if .Values.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "trilium-oauth2-chart.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "trilium-oauth2-chart.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.networkPolicy.ingressController.namespace }}
+          podSelector:
+            matchLabels:
+              {{- toYaml .Values.networkPolicy.ingressController.podLabels | nindent 14 }}
+    - from:
+        - podSelector: {}
+    {{- with .Values.networkPolicy.extraIngress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+{{- end }}
