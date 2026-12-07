@@ -22,8 +22,11 @@ spec:
             matchLabels:
               kubernetes.io/metadata.name: {{ .Values.networkPolicy.ingressController.namespace }}
           podSelector:
-            matchLabels:
-              {{- toYaml .Values.networkPolicy.ingressController.podLabels | nindent 14 }}
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values:
+                  {{- toYaml .Values.networkPolicy.ingressController.names | nindent 18 }}
     - from:
         - podSelector: {}
     {{- with .Values.networkPolicy.extraIngress }}
