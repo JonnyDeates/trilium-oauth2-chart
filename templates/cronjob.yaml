@@ -1,4 +1,15 @@
 {{- if .Values.backup.enabled -}}
+{{- /*
+Nightly copy of Trilium's own backup folder to the backup server (Pod Security "restricted").
+  1. init container (kubectl image): tar the folder out of the running Trilium pod via `kubectl exec`
+     into a scratch volume.
+  2. container (rclone image): upload that tar over SFTP (rclone's built-in SSH client).
+Both run non-root; nothing is installed or downloaded at runtime.
+*/ -}}
+{{- $backup := .Values.backup | default dict }}
+{{- $podSelector := $backup.podSelector | default dict }}
+{{- $kubectlImage := $backup.kubectlImage | default "alpine/k8s:1.36.6" }}
+{{- $rcloneImage := $backup.rcloneImage | default "rclone/rclone:1.76.0@sha256:7cbeec24a44f206067597c0368be4de90ae19a64d5113c7d1938bd737a81e466" }}
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -6,85 +17,108 @@ metadata:
   labels:
     {{- include "trilium-oauth2-chart.labels" . | nindent 4 }}
 spec:
-  schedule: {{ .Values.backup.schedule | default "0 3 * * *" | quote }}
+  schedule: {{ $backup.schedule | default "0 3 * * *" | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
   jobTemplate:
     spec:
+      backoffLimit: 2
       template:
         spec:
           serviceAccountName: {{ include "trilium-oauth2-chart.serviceAccountName" . }}-backups
-          containers:
-            - name: backup-worker
-              {{- $backup := .Values.backup | default dict }}
-              {{- $image := $backup.image | default dict }}
-              image: "{{ $image.repository | default "alpine" }}:{{ $image.tag | default "latest" }}"
-              imagePullPolicy: "{{ $image.imagePullPolicy | default "IfNotPresent" }}"
+          restartPolicy: OnFailure
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            fsGroup: 65532          # lets the non-root user read the SSH key (mode 0440)
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            - name: fetch
+              image: {{ $kubectlImage | quote }}
+              imagePullPolicy: IfNotPresent
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
               env:
-                {{- $podSelector := .Values.backup.podSelector | default dict }}
+                - name: HOME
+                  value: /tmp
                 - name: TRILIUM_LABEL_KEY
-                  value: {{ $podSelector.key | default "app.kubernetes.io/instance" | quote }}
+                  value: {{ $podSelector.key | default "app.kubernetes.io/name" | quote }}
                 - name: TRILIUM_LABEL_VALUE
                   value: {{ $podSelector.value | default "trilium" | quote }}
-                - name: TRILIUM_PORT
-                  value: {{ .Values.backup.triliumPort | default 8080 | quote }}
                 - name: TRILIUM_DATA_PATH
-                  value: {{ .Values.backup.triliumDataPath | default "/home/node/trilium-data" | quote }}
-                - name: REMOTE_USER
-                  value: {{ .Values.backup.remote.user | quote }}
-                - name: REMOTE_HOST
-                  value: {{ .Values.backup.remote.host | quote }}
-                - name: REMOTE_DIR
-                  value: {{ .Values.backup.remote.directory | quote }}
-                - name: SSH_KEY_FILE
-                  value: /etc/ssh-key/{{ .Values.backup.sshKeyFileName }}
-
+                  value: {{ $backup.triliumDataPath | default "/home/node/trilium-data" | quote }}
               command: ["/bin/sh", "-c"]
               args:
                 - |
-                  set -e
-
-                  echo "Starting Trilium Backup CronJob at $(date)"
-
-                  # 1. Install dependencies
-                  apk add --no-cache openssh-client curl
-
-                  # 2. Install kubectl
-                  curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
-                  chmod +x kubectl && mv kubectl /usr/local/bin/
-
-                  # 3. Find the Trilium pod using the label selector
-                  TRILIUM_POD=$(kubectl get pod -l $TRILIUM_LABEL_KEY=$TRILIUM_LABEL_VALUE -o jsonpath="{.items[0].metadata.name}")
-
-                  if [ -z "$TRILIUM_POD" ]; then
-                      echo "Error: Could not find a running pod with label $TRILIUM_LABEL_KEY=$TRILIUM_LABEL_VALUE."
-                      exit 1
-                  fi
-
-                  echo "Found Trilium pod: $TRILIUM_POD"
-
-                  # 4. Stream the existing 'backup' directory via SSH
-                  # We simply tar up the folder where Trilium auto-saves its daily backups.
-                  # This includes the .db files and any metadata.
-
-                  echo "Streaming contents of $TRILIUM_DATA_PATH/backup to $REMOTE_HOST:$REMOTE_DIR..."
-
-                  # Naming the file 'archive' to indicate it contains multiple internal backups
-                  BACKUP_FILE_NAME="trilium-backup-$(date +%Y%m%d_%H%M%S).tar"
-
-                  # 'tar' exists in the minimal Trilium container, so this exec works perfectly.
-                  kubectl exec $TRILIUM_POD -- tar -cf - $TRILIUM_DATA_PATH/backup | \
-                  ssh -i $SSH_KEY_FILE -o StrictHostKeyChecking=no $REMOTE_USER@$REMOTE_HOST \
-                  "mkdir -p $REMOTE_DIR && cat > $REMOTE_DIR/$BACKUP_FILE_NAME"
-
-                  echo "Backup successfully streamed to $REMOTE_HOST/$BACKUP_FILE_NAME"
-
+                  set -eu
+                  echo "Trilium backup: $(date -u)"
+                  POD=$(kubectl get pod -l "$TRILIUM_LABEL_KEY=$TRILIUM_LABEL_VALUE" \
+                        --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.name}')
+                  [ -n "$POD" ] || { echo "No running Trilium pod with $TRILIUM_LABEL_KEY=$TRILIUM_LABEL_VALUE"; exit 1; }
+                  NAME="trilium-backup-$(date -u +%Y%m%d_%H%M%S).tar"
+                  echo "Archiving $POD:$TRILIUM_DATA_PATH/backup -> $NAME"
+                  # tar exists in the Trilium image; the archive keeps the original absolute paths
+                  kubectl exec "$POD" -- tar -cf - "$TRILIUM_DATA_PATH/backup" > "/work/$NAME"
+                  [ -s "/work/$NAME" ] || { echo "Empty archive"; exit 1; }
+                  echo "$NAME" > /work/name
+                  ls -l /work
+              resources:
+                requests: {cpu: 20m, memory: 64Mi}
+                limits: {memory: 256Mi}
               volumeMounts:
-                - name: ssh-key
-                  mountPath: "/etc/ssh-key"
+                - name: work
+                  mountPath: /work
+          containers:
+            - name: upload
+              image: {{ $rcloneImage | quote }}
+              imagePullPolicy: IfNotPresent
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
+              env:
+                - name: HOME
+                  value: /tmp
+                - name: RCLONE_CONFIG_REMOTE_TYPE
+                  value: sftp
+                - name: RCLONE_CONFIG_REMOTE_HOST
+                  value: {{ $backup.remote.host | quote }}
+                - name: RCLONE_CONFIG_REMOTE_USER
+                  value: {{ $backup.remote.user | quote }}
+                - name: RCLONE_CONFIG_REMOTE_KEY_FILE
+                  value: /etc/ssh-key/{{ $backup.sshKeyFileName | default "id_ed25519" }}
+                - name: REMOTE_DIR
+                  value: {{ $backup.remote.directory | quote }}
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  set -eu
+                  NAME=$(cat /work/name)
+                  echo "Uploading $NAME to $RCLONE_CONFIG_REMOTE_HOST:$REMOTE_DIR"
+                  rclone copyto "/work/$NAME" "remote:$REMOTE_DIR/$NAME" --stats-one-line --stats-log-level NOTICE
+                  rclone lsl "remote:$REMOTE_DIR/$NAME"
+                  echo "Backup complete."
+              resources:
+                requests: {cpu: 20m, memory: 32Mi}
+                limits: {memory: 256Mi}
+              volumeMounts:
+                - name: work
+                  mountPath: /work
                   readOnly: true
-          restartPolicy: OnFailure
+                - name: ssh-key
+                  mountPath: /etc/ssh-key
+                  readOnly: true
           volumes:
+            - name: work
+              emptyDir:
+                sizeLimit: 2Gi
             - name: ssh-key
               secret:
-                secretName: {{ .Values.backup.sshSecretName }}
-                defaultMode: 0400
-{{- end}}
+                secretName: {{ $backup.sshSecretName }}
+                defaultMode: 0440
+{{- end }}
