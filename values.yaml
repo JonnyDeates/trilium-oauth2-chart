@@ -59,7 +59,7 @@ oauth2-proxy:
     enabled: true
     annotations:
       cert-manager.io/cluster-issuer: letsencrypt-prod # From the cluster-issuers chart
-    className: nginx  # oauth2-proxy chart key (ingressClassName was silently ignored)
+    className: rke2-ingress-nginx-migration  # oauth2-proxy chart key (ingressClassName was silently ignored)
     path: /oauth2
     pathType: Prefix
     hosts:
@@ -70,7 +70,7 @@ oauth2-proxy:
 
 ingress:
   enabled: true
-  className: nginx
+  className: rke2-ingress-nginx-migration
   host: notes.example.com
   secretName: letsencrypt
   tls:
@@ -128,9 +128,7 @@ networkPolicy:
   enabled: true
   ingressController:
     namespace: kube-system
-    # Ingress controller pods (app.kubernetes.io/name) allowed in: both during the
-    # ingress-nginx -> Traefik migration; drop rke2-ingress-nginx once it is removed.
+    # Ingress controller pods (app.kubernetes.io/name) allowed in (Traefik; ingress-nginx removed).
     names:
-      - rke2-ingress-nginx
       - rke2-traefik
   extraIngress: []   # extra NetworkPolicyIngressRule entries
